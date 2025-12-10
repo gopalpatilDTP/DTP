@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Photo Search</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js"></script>
+  <style>
+    body { font-family: Arial; padding: 20px; }
+    .preview-img { width: 180px; margin: 10px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h2>Customer Photo Search</h2>
+
+  <h3>1. Upload All Customer Photos</h3>
+  <input type="file" id="photoUpload" multiple accept="image/*" />
+  <div id="uploadedPhotos"></div>
+
+  <h3>2. Customer Face Search</h3>
+  <input type="file" id="faceInput" accept="image/*" />
+  <button id="searchBtn">Search Photos</button>
+
+  <h3>Results:</h3>
+  <div id="results"></div>
+
+  <script>
+    let customerImages = [];
+    let faceDescriptors = [];
+
+    document.getElementById("photoUpload").addEventListener("change", async (e) => {
+      customerImages = Array.from(e.target.files);
+      const container = document.getElementById("uploadedPhotos");
+      container.innerHTML = "";
+
+      for (let file of customerImages) {
+        const imgURL = URL.createObjectURL(file);
+        const img = document.createElement("img");
+        img.src = imgURL;
+        img.className = "preview-img";
+        container.appendChild(img);
+      }
+      alert("Photos uploaded successfully!");
+    });
+
+    async function loadModels() {
+      await faceapi.nets.ssdMobilenetv1.loadFromUri("https://cdn.jsdelivr.net/npm/face-api.js/models");
+      await faceapi.nets.faceRecognitionNet.loadFromUri("https://cdn.jsdelivr.net/npm/face-api.js/models");
+      await faceapi.nets.faceLandmark68Net.loadFromUri("https://cdn.jsdelivr.net/npm/face-api.js/models");
+    }
+    loadModels();
+
+    document.getElementById("searchBtn").onclick = async () => {
+      const faceFile = document.getElementById("faceInput").files[0];
+      if (!faceFile) return alert("Please upload your selfie to search.");
+
+      const resultsDiv = document.getElementById("results");
+      resultsDiv.innerHTML = "Searching...";
+
+      const queryImg = await faceapi.bufferToImage(faceFile);
+      const queryDesc = await faceapi.computeFaceDescriptor(queryImg);
+
+      let matches = [];
+
+      for (let file of customerImages) {
+        const img = await faceapi.bufferToImage(file);
+        const desc = await faceapi.computeFaceDescriptor(img);
+        const distance = faceapi.euclideanDistance(queryDesc, desc);
+        if (distance < 0.45) matches.push(img.src);
+      }
+
+      resultsDiv.innerHTML = "";
+      if (matches.length === 0) {
+        resultsDiv.innerHTML = "No matching photos found.";
+        return;
+      }
+
+      matches.forEach((src) => {
+        const img = document.createElement("img");
+        img.src = src;
+        img.className = "preview-img";
+        resultsDiv.appendChild(img);
+      });
+    };
+  </script>
+</body>
+</html>
